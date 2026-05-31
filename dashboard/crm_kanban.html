@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pipeline CRM — LeadGen Agency</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f1f5f9; color: #0f172a; padding: 24px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        header h1 { font-size: 24px; }
+        header select { padding: 8px 16px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 14px; background: white; }
+        .board { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 20px; }
+        .column { min-width: 260px; width: 260px; background: #f8fafc; border-radius: 12px; padding: 12px; flex-shrink: 0; }
+        .column-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 4px; }
+        .column-header h3 { font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.05em; }
+        .column-header .count { background: #e2e8f0; color: #475569; padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+        .card { background: white; border-radius: 8px; padding: 12px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; cursor: grab; transition: box-shadow 0.2s; }
+        .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .card:active { cursor: grabbing; }
+        .card.dragging { opacity: 0.4; }
+        .card .name { font-weight: 600; font-size: 14px; }
+        .card .company { font-size: 13px; color: #64748b; margin-top: 2px; }
+        .card .title { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+        .card .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #f1f5f9; }
+        .card .score { font-size: 12px; font-weight: 600; }
+        .card .score.high { color: #16a34a; }
+        .card .score.med { color: #f59e0b; }
+        .card .score.low { color: #94a3b8; }
+        .badge { font-size: 11px; padding: 2px 8px; border-radius: 8px; font-weight: 500; }
+        .badge.hot { background: #fef2f2; color: #dc2626; }
+        .badge.warm { background: #fef3c7; color: #d97706; }
+        .badge.cold { background: #f1f5f9; color: #64748b; }
+        .badge.new { background: #dbeafe; color: #2563eb; }
+        .empty-state { text-align: center; padding: 20px; color: #94a3b8; font-size: 13px; }
+        .column-header .add-btn { background: none; border: 1px dashed #cbd5e1; color: #64748b; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 16px; line-height: 1; }
+        .column-header .add-btn:hover { border-color: #2563eb; color: #2563eb; }
+        .drop-zone { min-height: 60px; }
+        .drop-zone.drag-over { background: #e2e8f0; border-radius: 8px; }
+        .loading { text-align: center; padding: 60px; color: #94a3b8; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Pipeline CRM</h1>
+            <div>
+                <select id="clientSelect" onchange="loadBoard()">
+                    <option value="">Loading clients...</option>
+                </select>
+            </div>
+        </header>
+        <div id="boardContent">
+            <div class="loading">Select a client to view pipeline</div>
+        </div>
+    </div>
+
+    <script>
+        const COLUMNS = [
+            { id: 'new', label: 'New Leads', color: '#2563eb' },
+            { id: 'contacted', label: 'Contacted', color: '#f59e0b' },
+            { id: 'replied', label: 'Replied', color: '#16a34a' },
+            { id: 'meeting', label: 'Meeting Set', color: '#9333ea' },
+            { id: 'closed', label: 'Closed Won', color: '#059669' },
+            { id: 'archived', label: 'Archived', color: '#94a3b8' },
+        ];
+
+        let currentClient = '';
+        let dragSourceCol = null;
+        let dragCard = null;
+        let dragEl = null;
+
+        async function loadBoard() {
+            const sel = document.getElementById('clientSelect');
+            currentClient = sel.value;
+            if (!currentClient) { document.getElementById('boardContent').innerHTML = '<div class="loading">Select a client</div>'; return; }
+
+            document.getElementById('boardContent').innerHTML = '<div class="loading">Loading pipeline...</div>';
+
+            try {
+                const resp = await fetch(`../data/${currentClient.toLowerCase().replace(/ /g, '_')}_leads.csv?${Date.now()}`);
+                const csvText = resp.ok ? await resp.text() : '';
+                const leads = parseCSV(csvText);
+                renderBoard(leads);
+            } catch(e) {
+                document.getElementById('boardContent').innerHTML = `<div class="loading">Error: ${e.message}</div>`;
+            }
+        }
+
+        function parseCSV(text) {
+            if (!text) return [];
+            const lines = text.trim().split('\n');
+            if (lines.length < 2) return [];
+            const headers = lines[0].split(',').map(h => h.trim());
+            return lines.slice(1).map(line => {
+                const vals = line.match(/(".*?"|[^,]+)(?=\s*,|\s*$)/g) || [];
+                const obj = {};
+                headers.forEach((h, i) => {
+                    obj[h] = (vals[i] || '').replace(/^"|"$/g, '').trim();
+                });
+                return obj;
+            });
+        }
+
+        function getStatusColumn(status) {
+            const s = (status || 'new').toLowerCase();
+            if (COLUMNS.find(c => c.id === s)) return s;
+            if (['added', 'new', 'pending'].includes(s)) return 'new';
+            if (['contacted', 'connection_sent'].includes(s)) return 'contacted';
+            if (['replied', 'interested'].includes(s)) return 'replied';
+            if (['meeting', 'meeting_booked', 'demo'].includes(s)) return 'meeting';
+            if (['closed', 'won', 'customer'].includes(s)) return 'closed';
+            return 'archived';
+        }
+
+        function renderBoard(leads) {
+            const columns = {};
+            COLUMNS.forEach(c => columns[c.id] = []);
+
+            leads.forEach(lead => {
+                const col = getStatusColumn(lead.status);
+                if (columns[col]) columns[col].push(lead);
+                else columns['new'].push(lead);
+            });
+
+            let html = '<div class="board">';
+            COLUMNS.forEach(col => {
+                const items = columns[col.id] || [];
+                html += `
+                    <div class="column">
+                        <div class="column-header">
+                            <h3 style="color:${col.color}">${col.label}</h3>
+                            <span class="count">${items.length}</span>
+                        </div>
+                        <div class="drop-zone" data-column="${col.id}"
+                             ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragleave="onDragLeave(event)">
+                            ${items.length === 0 ? '<div class="empty-state">Drop leads here</div>' : ''}
+                            ${items.map((lead, i) => renderCard(lead, col.id)).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+
+            document.getElementById('boardContent').innerHTML = html;
+        }
+
+        function renderCard(lead, colId) {
+            const score = parseInt(lead.score) || 0;
+            const scoreClass = score >= 70 ? 'high' : score >= 40 ? 'med' : 'low';
+            const segClass = (lead.segment || 'cold').toLowerCase();
+            const name = `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown';
+            const email = lead.email || '';
+
+            return `
+                <div class="card" draggable="true"
+                     data-email="${email}"
+                     data-column="${colId}"
+                     ondragstart="onDragStart(event, '${colId}', '${email}')"
+                     ondragend="onDragEnd(event)"
+                     onclick="showCardDetail('${name}', '${lead.company || ''}', '${lead.title || ''}', '${email}', '${score}', '${lead.segment || ''}')">
+                    <div class="name">${name}</div>
+                    <div class="company">${lead.company || ''}</div>
+                    <div class="title">${lead.title || ''}</div>
+                    <div class="meta">
+                        <span class="score ${scoreClass}">${score}/100</span>
+                        <span class="badge ${segClass}">${lead.segment || 'Cold'}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function onDragStart(e, colId, email) {
+            dragSourceCol = colId;
+            dragCard = email;
+            dragEl = e.target;
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', JSON.stringify({ colId, email }));
+        }
+
+        function onDragEnd(e) {
+            e.target.classList.remove('dragging');
+            document.querySelectorAll('.drop-zone').forEach(el => el.classList.remove('drag-over'));
+        }
+
+        function onDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            e.currentTarget.classList.add('drag-over');
+        }
+
+        function onDragLeave(e) {
+            e.currentTarget.classList.remove('drag-over');
+        }
+
+        function onDrop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('drag-over');
+            const targetCol = e.currentTarget.dataset.column;
+            if (!dragCard || !dragSourceCol || dragSourceCol === targetCol) return;
+
+            const card = document.querySelector(`.card[data-email="${CSS.escape(dragCard)}"]`);
+            if (card) card.remove();
+
+            const empty = e.currentTarget.querySelector('.empty-state');
+            if (empty) empty.remove();
+
+            const lead = { email: dragCard };
+            e.currentTarget.insertAdjacentHTML('beforeend', renderCard(lead, targetCol));
+
+            const countEl = document.querySelector(`.column .column-header h3[style*="${COLUMNS.find(c=>c.id===targetCol)?.color || '#'}"]`);
+            if (countEl) countEl.closest('.column').querySelector('.count').textContent =
+                parseInt(countEl.closest('.column').querySelector('.count').textContent) + 1;
+
+            const sourceCountEl = document.querySelector(`.column .column-header h3[style*="${COLUMNS.find(c=>c.id===dragSourceCol)?.color || '#'}"]`);
+            if (sourceCountEl) sourceCountEl.closest('.column').querySelector('.count').textContent =
+                Math.max(0, parseInt(sourceCountEl.closest('.column').querySelector('.count').textContent) - 1);
+
+            console.log(`[CRM] Moved ${dragCard} from ${dragSourceCol} to ${targetCol}`);
+        }
+
+        function showCardDetail(name, company, title, email, score, segment) {
+            alert(`Lead Detail\n\nName: ${name}\nCompany: ${company}\nTitle: ${title}\nEmail: ${email}\nScore: ${score}/100\nSegment: ${segment}`);
+        }
+
+        async function loadClients() {
+            try {
+                const resp = await fetch('../data/campaigns.json?' + Date.now());
+                if (!resp.ok) throw new Error('No campaigns');
+                const campaigns = await resp.json();
+                const sel = document.getElementById('clientSelect');
+                sel.innerHTML = '<option value="">-- Select Client --</option>';
+                Object.keys(campaigns).forEach(c => {
+                    sel.innerHTML += `<option value="${c}">${c}</option>`;
+                });
+            } catch(e) {
+                document.getElementById('clientSelect').innerHTML = '<option value="">Error loading clients</option>';
+            }
+        }
+
+        loadClients();
+    </script>
+</body>
+</html>

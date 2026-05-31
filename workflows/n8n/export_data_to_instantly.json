@@ -1,0 +1,107 @@
+{
+  "name": "Export Scored Leads to Instantly",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "data/scored.csv",
+        "options": {}
+      },
+      "id": "read-csv",
+      "name": "Read CSV (Scored Leads)",
+      "type": "n8n-nodes-base.readBinaryFiles",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "segment-filter",
+              "leftValue": "={{ $json.segment }}",
+              "rightValue": "Hot",
+              "operator": {
+                "type": "string",
+                "parameters": {}
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "filter-hot",
+      "name": "Filter Hot Leads",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "filePath": "data/instantly_upload.csv",
+        "options": {
+          "fileFormat": "csv"
+        }
+      },
+      "id": "write-csv",
+      "name": "Write CSV for Instantly",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.instantly.ai/api/v1/campaign/upload",
+        "authentication": "headerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.INSTANTLY_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "campaign_id",
+              "value": "your_campaign_id_here"
+            },
+            {
+              "name": "contacts",
+              "value": "={{ $json }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "instantly-upload",
+      "name": "Upload to Instantly",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [850, 300]
+    }
+  ],
+  "connections": {
+    "Read CSV (Scored Leads)": {
+      "main": [[ { "node": "Filter Hot Leads", "type": "main", "index": 0 } ]]
+    },
+    "Filter Hot Leads": {
+      "main": [[ { "node": "Write CSV for Instantly", "type": "main", "index": 0 } ]]
+    },
+    "Write CSV for Instantly": {
+      "main": [[ { "node": "Upload to Instantly", "type": "main", "index": 0 } ]]
+    }
+  },
+  "pinData": {},
+  "versionId": "1",
+  "active": true,
+  "settings": {},
+  "tags": []
+}

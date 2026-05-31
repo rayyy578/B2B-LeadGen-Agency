@@ -1,0 +1,6 @@
+first_name,last_name,title,company,company_size,industry,location,linkedin_url,email,phone,apollo_id
+Jane,Doe,CEO,Acme Software,51-200,Software,San Francisco CA,https://linkedin.com/in/janedoe,jane@acmesoftware.com,+14155550101,abc123
+John,Smith,VP Sales,Beta Services,201-500,IT Services,New York NY,https://linkedin.com/in/johnsmith,john@betaservices.com,+12125550102,def456
+Alice,Johnson,Founder,Gamma Agency,11-50,Marketing,Austin TX,https://linkedin.com/in/alicej,alice@gammaagency.com,,ghi789
+Bob,Williams,CTO,Delta Tech,51-200,Software,Seattle WA,https://linkedin.com/in/bobw,bob@deltatech.com,+12065550103,jkl012
+Carol,Brown,Head of Growth,Epsilon SaaS,201-500,Internet,Chicago IL,https://linkedin.com/in/carolb,carol@epsilonsaas.com,,mno345

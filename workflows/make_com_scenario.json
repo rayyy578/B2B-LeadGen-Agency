@@ -1,0 +1,156 @@
+{
+  "name": "LeadGen Pipeline — Apollo → Clay → Instantly",
+  "description": "Imports prospects from Apollo, enriches with Clay, uploads warm leads to Instantly",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Schedule (Weekly)",
+      "type": "schedule",
+      "config": {
+        "type": "week",
+        "day": "monday",
+        "time": "09:00",
+        "timezone": "America/New_York"
+      }
+    },
+    {
+      "id": "2",
+      "name": "HTTP — Apollo Search",
+      "type": "http",
+      "config": {
+        "url": "https://api.apollo.io/api/v1/mixed_people/search",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-cache"
+        },
+        "body": {
+          "api_key": "{{apollo_api_key}}",
+          "page": 1,
+          "per_page": 50,
+          "person_titles": ["CEO", "Founder", "VP Sales"],
+          "person_locations": ["United States"],
+          "organization_num_employees_ranges": ["11-50", "51-200"]
+        },
+        "parseResponse": true
+      }
+    },
+    {
+      "id": "3",
+      "name": "Parse People Array",
+      "type": "iterator",
+      "config": {
+        "source": "{{2.people}}"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Filter — Has Email",
+      "type": "filter",
+      "config": {
+        "condition": "{{3.email}} != empty",
+        "case_sensitive": false
+      }
+    },
+    {
+      "id": "5",
+      "name": "HTTP — Clay Enrich",
+      "type": "http",
+      "config": {
+        "url": "https://api.clay.com/v3/enrich/person",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "X-API-Key": "{{clay_api_key}}"
+        },
+        "body": {
+          "email": "{{4.email}}",
+          "linkedin_url": "{{4.linkedin_url}}"
+        },
+        "parseResponse": true
+      }
+    },
+    {
+      "id": "6",
+      "name": "Score Prospect",
+      "type": "javascript",
+      "config": {
+        "script": "const score = 0; const signals = [];\nif ({{4.title}}.match(/ceo|founder|vp|director|chief/i)) score += 30, signals.push('decision_maker');\nif ({{4.organization.estimated_num_employees}} > 10) score += 25, signals.push('right_size');\nif ({{4.email}}) score += 15, signals.push('has_email');\nconst segment = score >= 70 ? 'Hot' : score >= 40 ? 'Warm' : 'Cold';\noutput = { score, segment, signals: signals.join(';') };"
+      }
+    },
+    {
+      "id": "7",
+      "name": "Filter — Hot & Warm Only",
+      "type": "filter",
+      "config": {
+        "condition": "{{6.segment}} == 'Hot' || {{6.segment}} == 'Warm'",
+        "case_sensitive": false
+      }
+    },
+    {
+      "id": "8",
+      "name": "Google Sheets — Append Lead",
+      "type": "googlesheets",
+      "config": {
+        "operation": "append",
+        "spreadsheet_id": "{{spreadsheet_id}}",
+        "sheet_name": "Leads",
+        "columns": {
+          "first_name": "{{4.first_name}}",
+          "last_name": "{{4.last_name}}",
+          "title": "{{4.title}}",
+          "company": "{{4.organization.name}}",
+          "email": "{{4.email}}",
+          "phone": "{{5.phone}}",
+          "linkedin_url": "{{4.linkedin_url}}",
+          "score": "{{6.score}}",
+          "segment": "{{6.segment}}",
+          "company_size": "{{4.organization.estimated_num_employees}}",
+          "industry": "{{4.organization.industry}}",
+          "date_added": "{{formatDate now 'YYYY-MM-DD'}}"
+        }
+      }
+    },
+    {
+      "id": "9",
+      "name": "HTTP — Upload to Instantly",
+      "type": "http",
+      "config": {
+        "url": "https://api.instantly.ai/api/v1/campaign/upload",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "X-API-Key": "{{instantly_api_key}}"
+        },
+        "body": {
+          "campaign_id": "{{instantly_campaign_id}}",
+          "contacts": [{
+            "email": "{{4.email}}",
+            "first_name": "{{4.first_name}}",
+            "last_name": "{{4.last_name}}",
+            "company_name": "{{4.organization.name}}",
+            "title": "{{4.title}}",
+            "custom_fields": {
+              "score": "{{6.score}}",
+              "segment": "{{6.segment}}"
+            }
+          }]
+        },
+        "parseResponse": true
+      }
+    }
+  ],
+  "connections": {
+    "1": {"output": [{"node": "2", "output": 0}]},
+    "2": {"output": [{"node": "3", "output": 0}]},
+    "3": {"output": [{"node": "4", "output": 0}]},
+    "4": {"output": [{"node": "5", "output": 0}]},
+    "5": {"output": [{"node": "6", "output": 0}]},
+    "6": {"output": [{"node": "7", "output": 0}]},
+    "7": {"output": [{"node": "8", "output": 0}, {"node": "9", "output": 0}]}
+  },
+  "metadata": {
+    "version": "1.0",
+    "scenario": "leadgen-weekly-pipeline"
+  }
+}

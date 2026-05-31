@@ -1,0 +1,12 @@
+# LeadGen Agency — Python Dependencies
+# Core (no install needed — all stdlib)
+# scripts use: os, sys, csv, json, re, time, datetime, argparse, urllib, smtplib, socket, subprocess, webbrowser, http.server, unittest
+
+# Optional — for enhanced functionality:
+# pip install requests          # Alternative HTTP client for API interactions
+# pip install flask             # For running the REST API server
+# pip install gunicorn          # Production WSGI server for API
+# pip install dnspython         # DNS lookups for email verification + deliverability testing
+# pip install beautifulsoup4    # Web scraping fallbacks
+# pip install pandas            # Data manipulation for large CSV files
+# pip install openpyxl          # Excel export support

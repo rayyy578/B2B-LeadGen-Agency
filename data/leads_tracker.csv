@@ -1,0 +1,6 @@
+client,first_name,last_name,company,email,score,segment,status,date_added,last_touch,replied,meeting_booked,notes
+AcmeCorp,Jane,Doe,Acme Software,jane@acmesoftware.com,85,Hot,contacted,2026-05-01,2026-05-03,no,no,Sent email 1
+AcmeCorp,John,Smith,Beta Services,john@betaservices.com,72,Hot,replied,2026-05-01,2026-05-05,yes,no,Interested in demo
+AcmeCorp,Alice,Johnson,Gamma Agency,alice@gammaagency.com,55,Warm,contacted,2026-05-02,2026-05-04,no,no,Sent LinkedIn request
+AcmeCorp,Bob,Williams,Delta Tech,bob@deltatech.com,45,Warm,meeting,2026-05-02,2026-05-07,yes,yes,Meeting booked for May 15
+AcmeCorp,Carol,Brown,Epsilon SaaS,carol@epsilonsaas.com,30,Cold,archived,2026-05-03,2026-05-03,no,no,Out of ICP

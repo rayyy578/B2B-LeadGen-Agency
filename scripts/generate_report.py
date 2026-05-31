@@ -1,0 +1,220 @@
+"""
+Weekly Report Generator
+Generates a client-ready PDF/HTML report with campaign metrics, insights, and recommendations.
+
+Usage:
+    python scripts/generate_report.py --client "AcmeCorp" --week 2026-05-31
+    python scripts/generate_report.py --client "AcmeCorp" --all
+"""
+
+import os
+import csv
+import json
+import argparse
+from datetime import datetime, timedelta
+from collections import Counter, defaultdict
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+REPORTS_DIR = os.path.join(BASE_DIR, "reports")
+
+
+def load_csv(path: str):
+    if not os.path.exists(path):
+        return []
+    with open(path, "r", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def load_campaigns():
+    path = os.path.join(DATA_DIR, "campaigns.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, "r") as f:
+        return json.load(f)
+
+
+def safe_int(val, default=0):
+    try:
+        return int(val)
+    except (ValueError, TypeError):
+        return default
+
+
+def generate_html_report(client: str, stats: dict, recommendations: list):
+    segment_bars = "".join(
+        f"""<div style="display:flex;justify-content:space-between;padding:4px 0;">
+            <span>{seg}</span>
+            <span>{cnt}</span>
+        </div>"""
+        for seg, cnt in stats.get("leads_by_segment", {}).items()
+    )
+
+    recs_html = "".join(f"<li>{r}</li>" for r in recommendations)
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Weekly Report — {client}</title>
+    <style>
+        body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #1a1a1a; }}
+        h1 {{ font-size: 24px; border-bottom: 2px solid #2563eb; padding-bottom: 8px; }}
+        h2 {{ font-size: 18px; margin-top: 28px; color: #2563eb; }}
+        .metrics {{ display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin: 20px 0; }}
+        .metric {{ background: #f8fafc; border-radius: 8px; padding: 16px; text-align: center; }}
+        .metric .value {{ font-size: 28px; font-weight: 700; color: #2563eb; }}
+        .metric .label {{ font-size: 12px; color: #64748b; margin-top: 4px; }}
+        table {{ width: 100%; border-collapse: collapse; margin: 16px 0; }}
+        th, td {{ text-align: left; padding: 8px 12px; border-bottom: 1px solid #e2e8f0; }}
+        th {{ background: #f1f5f9; font-weight: 600; }}
+        .recs {{ background: #fef3c7; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 4px; }}
+        .footer {{ margin-top: 32px; font-size: 12px; color: #94a3b8; text-align: center; }}
+    </style>
+</head>
+<body>
+    <h1>Weekly Campaign Report — {client}</h1>
+    <p style="color:#64748b;">Week ending: {datetime.now().strftime('%B %d, %Y')}</p>
+
+    <div class="metrics">
+        <div class="metric">
+            <div class="value">{stats['total_leads']}</div>
+            <div class="label">Total Leads</div>
+        </div>
+        <div class="metric">
+            <div class="value">{stats['reply_rate_pct']}%</div>
+            <div class="label">Reply Rate</div>
+        </div>
+        <div class="metric">
+            <div class="value">{stats['total_meetings']}</div>
+            <div class="label">Meetings Booked</div>
+        </div>
+    </div>
+
+    <div class="metrics">
+        <div class="metric">
+            <div class="value">{stats['avg_lead_score']}</div>
+            <div class="label">Avg Lead Score</div>
+        </div>
+        <div class="metric">
+            <div class="value">{stats['total_sent']}</div>
+            <div class="label">Emails Sent</div>
+        </div>
+        <div class="metric">
+            <div class="value">{stats['total_replied']}</div>
+            <div class="label">Replies Received</div>
+        </div>
+    </div>
+
+    <h2>Leads by Segment</h2>
+    <div style="background:#f8fafc;border-radius:8px;padding:12px 16px;">
+        {segment_bars}
+    </div>
+
+    <h2>Delivery Health</h2>
+    <table>
+        <tr><th>Metric</th><th>Value</th><th>Status</th></tr>
+        <tr>
+            <td>Bounce Rate</td>
+            <td>{stats['bounce_rate_pct']}%</td>
+            <td style="color:{'#dc2626' if stats['bounce_rate_pct'] > 5 else '#16a34a'}">
+                {'HIGH' if stats['bounce_rate_pct'] > 5 else 'OK'}
+            </td>
+        </tr>
+        <tr>
+            <td>Unsubscribe Rate</td>
+            <td>{stats.get('total_unsubscribed', 0)}</td>
+            <td style="color:{'#dc2626' if stats.get('total_unsubscribed', 0) > 5 else '#16a34a'}">
+                {'HIGH' if stats.get('total_unsubscribed', 0) > 5 else 'OK'}
+            </td>
+        </tr>
+    </table>
+
+    <h2>Recommendations</h2>
+    <div class="recs">
+        <ul>{recs_html}</ul>
+    </div>
+
+    <div class="footer">
+        Generated by LeadGen Agency — {datetime.now().strftime('%Y-%m-%d %H:%M')}
+    </div>
+</body>
+</html>"""
+
+
+def generate_report(client: str, week_label: str):
+    os.makedirs(REPORTS_DIR, exist_ok=True)
+
+    leads = load_csv(os.path.join(DATA_DIR, f"{client.lower().replace(' ','_')}_leads.csv"))
+    logs = load_csv(os.path.join(DATA_DIR, f"{client.lower().replace(' ','_')}_outreach_log.csv"))
+
+    total_sent = sum(1 for l in logs if l.get("action") == "sent")
+    total_replied = sum(1 for l in logs if l.get("action") == "replied")
+    total_meetings = sum(1 for l in logs if l.get("action") == "meeting_booked")
+    total_bounced = sum(1 for l in logs if l.get("action") == "bounced")
+    total_unsub = sum(1 for l in logs if l.get("action") == "unsubscribed")
+
+    leads_by_segment = Counter(l.get("segment", "Unknown") for l in leads)
+    scored = [l for l in leads if safe_int(l.get("score", 0)) > 0]
+    avg_score = sum(safe_int(l.get("score", 0)) for l in scored) / max(len(scored), 1)
+
+    stats = {
+        "total_leads": len(leads),
+        "total_sent": total_sent,
+        "total_replied": total_replied,
+        "total_meetings": total_meetings,
+        "total_bounced": total_bounced,
+        "total_unsubscribed": total_unsub,
+        "reply_rate_pct": round((total_replied / max(total_sent, 1)) * 100, 2),
+        "bounce_rate_pct": round((total_bounced / max(total_sent, 1)) * 100, 2),
+        "meeting_rate_pct": round((total_meetings / max(total_sent, 1)) * 100, 2),
+        "avg_lead_score": round(avg_score, 1),
+        "leads_by_segment": dict(leads_by_segment),
+        "week": week_label,
+    }
+
+    recommendations = []
+    if stats["reply_rate_pct"] < 2:
+        recommendations.append("Reply rate critically low. Rewrite subject lines and offer.")
+    if stats["bounce_rate_pct"] > 5:
+        recommendations.append("Bounce rate too high. Verify emails before sending.")
+    if stats["meeting_rate_pct"] < 0.5:
+        recommendations.append("Meeting conversion low. Strengthen CTA.")
+    if not recommendations:
+        recommendations.append("Campaign is healthy. Consider increasing volume.")
+
+    html = generate_html_report(client, stats, recommendations)
+
+    filename = f"{client.lower().replace(' ','_')}_report_{week_label}.html"
+    filepath = os.path.join(REPORTS_DIR, filename)
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    print(f"[v] Report generated: {filepath}")
+    print(f"    Client: {client}")
+    print(f"    Leads: {stats['total_leads']} | Replies: {stats['total_replied']} | Meetings: {stats['total_meetings']}")
+    print(f"    Reply rate: {stats['reply_rate_pct']}% | Bounce rate: {stats['bounce_rate_pct']}%")
+
+    return filepath
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Weekly Report Generator")
+    parser.add_argument("--client", required=True, help="Client name")
+    parser.add_argument("--week", default=datetime.now().strftime("%Y-%m-%d"), help="Week label (e.g., 2026-05-31)")
+    parser.add_argument("--all", action="store_true", help="Generate for all clients")
+    args = parser.parse_args()
+
+    campaigns = load_campaigns()
+    if not campaigns:
+        print("[!] No campaigns found.")
+        exit(1)
+
+    if args.all:
+        for client in campaigns:
+            generate_report(client, args.week)
+    else:
+        if args.client not in campaigns:
+            print(f"[!] No campaign found for {args.client}")
+            exit(1)
+        generate_report(args.client, args.week)

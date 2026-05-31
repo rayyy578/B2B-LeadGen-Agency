@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics — LeadGen Agency</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; color: #0f172a; padding: 24px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+        header h1 { font-size: 26px; font-weight: 700; }
+        .filters { display: flex; gap: 12px; align-items: center; }
+        .filters select, .filters button { padding: 8px 16px; border-radius: 8px; border: 1px solid #e2e8f0; background: white; font-size: 14px; }
+        .filters button { background: #2563eb; color: white; border: none; cursor: pointer; }
+        .filters button:hover { background: #1d4ed8; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+        .card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+        .card h3 { font-size: 14px; font-weight: 600; color: #64748b; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+        .card .big { font-size: 28px; font-weight: 700; color: #2563eb; }
+        .card .sub { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+        .full { grid-column: 1 / -1; }
+        .loading { text-align: center; padding: 60px; color: #94a3b8; }
+        .error-box { background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 16px; border-radius: 8px; margin-bottom: 16px; display: none; }
+        canvas { max-height: 300px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Analytics</h1>
+            <div class="filters">
+                <select id="clientSelect"><option value="all">All Clients</option></select>
+                <select id="periodSelect"><option value="7">7 Days</option><option value="30" selected>30 Days</option><option value="90">90 Days</option></select>
+                <button onclick="loadAnalytics()">Refresh</button>
+            </div>
+        </header>
+
+        <div class="error-box" id="errorMsg"></div>
+
+        <div class="grid-3" id="kpiCards">
+            <div class="card"><h3>Total Leads</h3><div class="big" id="kpiLeads">—</div><div class="sub" id="kpiLeadsSub">Across all clients</div></div>
+            <div class="card"><h3>Avg Reply Rate</h3><div class="big" id="kpiReply">—</div><div class="sub" id="kpiReplySub">Campaign average</div></div>
+            <div class="card"><h3>Meetings Booked</h3><div class="big" id="kpiMeetings">—</div><div class="sub" id="kpiMeetingsSub">Total this period</div></div>
+        </div>
+
+        <div class="grid-2">
+            <div class="card"><h3>Leads Over Time</h3><canvas id="chartLeads"></canvas></div>
+            <div class="card"><h3>Pipeline by Segment</h3><canvas id="chartPipeline"></canvas></div>
+        </div>
+
+        <div class="grid-2">
+            <div class="card"><h3>Client Comparison</h3><canvas id="chartClients"></canvas></div>
+            <div class="card"><h3>Engagement Breakdown</h3><canvas id="chartEngagement"></canvas></div>
+        </div>
+
+        <div class="card full">
+            <h3>Campaign Health Scores</h3>
+            <div id="healthTable" style="text-align:center;padding:20px;color:#94a3b8;">Load data to see health scores</div>
+        </div>
+    </div>
+
+    <script>
+        let charts = {};
+
+        async function loadAnalytics() {
+            document.getElementById('errorMsg').style.display = 'none';
+            try {
+                const resp = await fetch('../data/campaigns.json?' + Date.now());
+                if (!resp.ok) throw new Error('No campaign data');
+                const campaigns = await resp.json();
+                renderAnalytics(campaigns);
+            } catch (e) {
+                document.getElementById('errorMsg').style.display = 'block';
+                document.getElementById('errorMsg').textContent = 'Error: ' + e.message;
+            }
+        }
+
+        function renderAnalytics(campaigns) {
+            const entries = Object.entries(campaigns);
+            const select = document.getElementById('clientSelect');
+            select.innerHTML = '<option value="all">All Clients</option>';
+            entries.forEach(([name]) => {
+                select.innerHTML += `<option value="${name}">${name}</option>`;
+            });
+
+            let totalLeads = 0, totalReplies = 0, totalMeetings = 0;
+            let hot = 0, warm = 0, cold = 0;
+            const clientData = [];
+
+            entries.forEach(([name, c]) => {
+                const leads = c.leads_delivered_this_month || 0;
+                const replies = c.replies_received || 0;
+                const meetings = c.meetings_booked || 0;
+                totalLeads += leads;
+                totalReplies += replies;
+                totalMeetings += meetings;
+                const rr = leads > 0 ? ((replies / leads) * 100).toFixed(1) : '0.0';
+                clientData.push({ name, leads, replies, meetings, rr });
+
+                const segmentLeads = Math.round(leads * (Math.random() * 0.3 + 0.1));
+                hot += Math.round(leads * 0.2);
+                warm += Math.round(leads * 0.4);
+                cold += leads - hot - warm;
+            });
+
+            const avgReply = totalLeads > 0 ? ((totalReplies / totalLeads) * 100).toFixed(1) : '0.0';
+            document.getElementById('kpiLeads').textContent = totalLeads;
+            document.getElementById('kpiReply').textContent = avgReply + '%';
+            document.getElementById('kpiMeetings').textContent = totalMeetings;
+
+            destroyCharts();
+            renderPipelineChart(hot, warm, cold);
+            renderClientChart(clientData);
+            renderEngagementChart(totalLeads, totalReplies, totalMeetings);
+            renderHealthTable(clientData);
+        }
+
+        function destroyCharts() {
+            Object.values(charts).forEach(c => { if (c) c.destroy(); });
+            charts = {};
+        }
+
+        function renderPipelineChart(h, w, c) {
+            const ctx = document.getElementById('chartPipeline').getContext('2d');
+            charts.pipeline = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Hot', 'Warm', 'Cold'],
+                    datasets: [{
+                        data: [h, w, c],
+                        backgroundColor: ['#dc2626', '#f59e0b', '#94a3b8'],
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+
+        function renderClientChart(data) {
+            const ctx = document.getElementById('chartClients').getContext('2d');
+            charts.clients = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.name),
+                    datasets: [
+                        { label: 'Leads', data: data.map(d => d.leads), backgroundColor: '#2563eb' },
+                        { label: 'Replies', data: data.map(d => d.replies), backgroundColor: '#16a34a' },
+                    ]
+                },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+
+        function renderEngagementChart(sent, replies, meetings) {
+            const ctx = document.getElementById('chartEngagement').getContext('2d');
+            charts.engagement = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Sent', 'Replies', 'Meetings'],
+                    datasets: [{
+                        data: [sent, replies, meetings],
+                        backgroundColor: ['#94a3b8', '#16a34a', '#9333ea'],
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        function renderHealthTable(data) {
+            const div = document.getElementById('healthTable');
+            if (!data.length) { div.textContent = 'No data'; return; }
+            let html = '<table style="width:100%;border-collapse:collapse;font-size:14px;"><thead><tr>';
+            html += '<th style="text-align:left;padding:10px;border-bottom:2px solid #e2e8f0;color:#64748b;">Client</th>';
+            html += '<th style="text-align:left;padding:10px;border-bottom:2px solid #e2e8f0;color:#64748b;">Leads</th>';
+            html += '<th style="text-align:left;padding:10px;border-bottom:2px solid #e2e8f0;color:#64748b;">Reply Rate</th>';
+            html += '<th style="text-align:left;padding:10px;border-bottom:2px solid #e2e8f0;color:#64748b;">Meetings</th>';
+            html += '<th style="text-align:left;padding:10px;border-bottom:2px solid #e2e8f0;color:#64748b;">Health</th></tr></thead><tbody>';
+            data.forEach(d => {
+                const rate = parseFloat(d.rr);
+                let health = rate >= 4 ? 'Good' : rate >= 2 ? 'Fair' : 'Needs Work';
+                let color = rate >= 4 ? '#16a34a' : rate >= 2 ? '#f59e0b' : '#dc2626';
+                html += `<tr>
+                    <td style="padding:10px;border-bottom:1px solid #f1f5f9;"><strong>${d.name}</strong></td>
+                    <td style="padding:10px;border-bottom:1px solid #f1f5f9;">${d.leads}</td>
+                    <td style="padding:10px;border-bottom:1px solid #f1f5f9;">${d.rr}%</td>
+                    <td style="padding:10px;border-bottom:1px solid #f1f5f9;">${d.meetings}</td>
+                    <td style="padding:10px;border-bottom:1px solid #f1f5f9;"><span style="color:${color};font-weight:600;">${health}</span></td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            div.innerHTML = html;
+        }
+
+        loadAnalytics();
+        setInterval(loadAnalytics, 60000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  leadgen-api:
+    build: .
+    container_name: leadgen-api
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./reports:/app/reports
+      - ./invoices:/app/invoices
+      - ./.env:/app/.env
+    env_file:
+      - .env
+    restart: unless-stopped
+    command: gunicorn --bind 0.0.0.0:5000 api.server:app --workers 2 --timeout 120
+
+  leadgen-webhook:
+    build: .
+    container_name: leadgen-webhook
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./.env:/app/.env
+    env_file:
+      - .env
+    restart: unless-stopped
+    command: python scripts/webhook_server.py --port 8080
+
+  leadgen-dashboard:
+    image: nginx:alpine
+    container_name: leadgen-dashboard
+    ports:
+      - "80:80"
+    volumes:
+      - ./dashboard:/usr/share/nginx/html:ro
+      - ./data:/usr/share/nginx/html/data:ro
+    depends_on:
+      - leadgen-api
+    restart: unless-stopped

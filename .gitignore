@@ -1,0 +1,40 @@
+# Sensitive data
+.env
+*.env
+data/campaigns.json
+data/*_leads.csv
+data/*_outreach_log.csv
+data/*_linkedin.csv
+data/prospects_*.csv
+data/enriched*.csv
+data/scored*.csv
+data/verified*.csv
+data/duplicates_log.csv
+
+# API keys in scripts (user must add their own)
+scripts/keys.py
+scripts/config.py
+
+# Reports
+reports/*.html
+reports/*.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node (if using n8n locally)
+node_modules/

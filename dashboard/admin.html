@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel — LeadGen Agency</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; display: flex; }
+        .sidebar { width: 240px; background: #1e293b; padding: 24px 0; border-right: 1px solid #334155; display: flex; flex-direction: column; }
+        .sidebar h2 { padding: 0 20px 20px; font-size: 18px; color: #2563eb; border-bottom: 1px solid #334155; }
+        .sidebar nav { padding: 16px 0; flex: 1; }
+        .sidebar a { display: block; padding: 10px 20px; color: #94a3b8; text-decoration: none; font-size: 14px; transition: all 0.2s; border-left: 3px solid transparent; }
+        .sidebar a:hover, .sidebar a.active { color: #e2e8f0; background: #334155; border-left-color: #2563eb; }
+        .sidebar a .badge { float: right; background: #dc2626; color: white; padding: 1px 8px; border-radius: 8px; font-size: 11px; }
+        .main { flex: 1; padding: 24px 32px; overflow-y: auto; }
+        .main h1 { font-size: 24px; margin-bottom: 24px; color: #f1f5f9; }
+        .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+        .stat-card { background: #1e293b; border-radius: 12px; padding: 20px; border: 1px solid #334155; }
+        .stat-card .num { font-size: 28px; font-weight: 700; color: #2563eb; }
+        .stat-card .lbl { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+        .card { background: #1e293b; border-radius: 12px; padding: 20px; border: 1px solid #334155; margin-bottom: 24px; }
+        .card h3 { font-size: 16px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #334155; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { text-align: left; padding: 10px 12px; color: #94a3b8; font-weight: 600; font-size: 12px; text-transform: uppercase; border-bottom: 2px solid #334155; }
+        td { padding: 10px 12px; border-bottom: 1px solid #1e293b; }
+        .status { display: inline-block; padding: 2px 10px; border-radius: 8px; font-size: 12px; }
+        .status.active { background: #064e3b; color: #34d399; }
+        .status.paused { background: #451a03; color: #fb923c; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 11px; }
+        .badge.admin { background: #1e3a5f; color: #60a5fa; }
+        .badge.agent { background: #1e293b; color: #94a3b8; }
+        .badge.client { background: #064e3b; color: #34d399; }
+        .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .loading { text-align: center; padding: 60px; color: #64748b; }
+        .hidden { display: none; }
+        .tab-bar { display: flex; gap: 4px; margin-bottom: 24px; background: #1e293b; border-radius: 8px; padding: 4px; }
+        .tab-bar button { padding: 8px 20px; border: none; background: transparent; color: #94a3b8; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .tab-bar button.active { background: #2563eb; color: white; }
+        input, select { background: #0f172a; border: 1px solid #334155; color: #e2e8f0; padding: 8px 12px; border-radius: 6px; font-size: 14px; width: 100%; }
+        button.primary { background: #2563eb; border: none; color: white; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        button.primary:hover { background: #1d4ed8; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>LeadGen Admin</h2>
+        <nav>
+            <a href="#" class="active" onclick="switchTab('overview')">Overview</a>
+            <a href="#" onclick="switchTab('clients')">Clients</a>
+            <a href="#" onclick="switchTab('users')">Users <span class="badge">3</span></a>
+            <a href="#" onclick="switchTab('settings')">Settings</a>
+            <a href="#" onclick="switchTab('logs')">System Logs</a>
+            <a href="#" onclick="switchTab('database')">Database</a>
+        </nav>
+        <div style="padding: 20px; border-top: 1px solid #334155; font-size: 13px; color: #64748b;">
+            LeadGen Agency v1.0.0
+        </div>
+    </div>
+    <div class="main" id="mainContent">
+        <div class="loading">Loading admin panel...</div>
+    </div>
+    <script>
+        async function loadAdmin() {
+            try {
+                const r = await fetch('../data/campaigns.json?' + Date.now());
+                const campaigns = await r.json();
+                renderOverview(campaigns);
+            } catch(e) {
+                document.getElementById('mainContent').innerHTML = `<div class="loading">Error: ${e.message}</div>`;
+            }
+        }
+
+        function renderOverview(campaigns) {
+            const entries = Object.entries(campaigns);
+            let totalLeads = 0, totalReplies = 0, totalMeetings = 0, active = 0;
+            entries.forEach(([n, c]) => {
+                totalLeads += c.leads_delivered_this_month || 0;
+                totalReplies += c.replies_received || 0;
+                totalMeetings += c.meetings_booked || 0;
+                if (c.status === 'active') active++;
+            });
+
+            document.getElementById('mainContent').innerHTML = `
+                <h1>Admin Panel</h1>
+                <div class="stats-row">
+                    <div class="stat-card"><div class="num">${entries.length}</div><div class="lbl">Total Clients</div></div>
+                    <div class="stat-card"><div class="num">${totalLeads}</div><div class="lbl">Total Leads</div></div>
+                    <div class="stat-card"><div class="num">${totalReplies}</div><div class="lbl">Total Replies</div></div>
+                    <div class="stat-card"><div class="num">${active}</div><div class="lbl">Active Campaigns</div></div>
+                </div>
+                <div class="tab-bar">
+                    <button class="active" onclick="switchTab('overview')">Overview</button>
+                    <button onclick="switchTab('clients')">Clients</button>
+                    <button onclick="switchTab('users')">Users</button>
+                    <button onclick="switchTab('settings')">Settings</button>
+                </div>
+                <div class="two-col">
+                    <div class="card"><h3>Clients</h3>
+                        <table><thead><tr><th>Name</th><th>Tier</th><th>Leads</th><th>Replies</th><th>Status</th></tr></thead><tbody>
+                        ${entries.map(([n, c]) => `
+                            <tr><td>${n}</td><td>${c.tier || 'growth'}</td><td>${c.leads_delivered_this_month || 0}</td>
+                            <td>${c.replies_received || 0}</td><td><span class="status ${c.status || 'active'}">${c.status || 'active'}</span></td></tr>
+                        `).join('')}
+                        </tbody></table>
+                    </div>
+                    <div class="card"><h3>Recent Activity</h3>
+                        <div style="color:#64748b;padding:12px;">System running. Check client dashboards for details.</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+            document.querySelector(`.sidebar a[onclick*="${tab}"]`)?.classList.add('active');
+            const content = document.getElementById('mainContent');
+            const tabs = {
+                overview: () => loadAdmin(),
+                clients: () => content.innerHTML = '<h1>Clients</h1><div class="card">Client management — coming soon</div>',
+                users: () => content.innerHTML = '<h1>Users</h1><div class="card">User management — run: python scripts/auth.py create-user --username X --password Y</div>',
+                settings: () => content.innerHTML = '<h1>Settings</h1><div class="card">System settings — coming soon</div>',
+                logs: () => content.innerHTML = '<h1>System Logs</h1><div class="card">Run: python scripts/logging_setup.py --view 50</div>',
+                database: () => content.innerHTML = '<h1>Database</h1><div class="card">Run: python scripts/database.py stats</div>',
+            };
+            (tabs[tab] || tabs.overview)();
+        }
+
+        loadAdmin();
+    </script>
+</body>
+</html>

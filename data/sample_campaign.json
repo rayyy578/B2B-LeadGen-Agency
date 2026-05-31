@@ -1,0 +1,44 @@
+{
+  "client": "Acme Software Co",
+  "tier": "growth",
+  "status": "active",
+  "created": "2026-05-15T10:30:00",
+  "last_updated": "2026-05-31T09:00:00",
+  "lead_limit": 150,
+  "leads_delivered_this_month": 87,
+  "current_month": "2026-05",
+  "leads_file": "data/acme_software_co_leads.csv",
+  "outreach_log": "data/acme_software_co_outreach_log.csv",
+  "campaign_metrics": {
+    "emails_sent": 312,
+    "opens": 98,
+    "open_rate_pct": 31.4,
+    "clicks": 24,
+    "replies": 14,
+    "reply_rate_pct": 4.5,
+    "bounces": 8,
+    "bounce_rate_pct": 2.6,
+    "unsubscribes": 3,
+    "unsubscribe_rate_pct": 1.0,
+    "meetings_booked": 5,
+    "meeting_rate_pct": 1.6
+  },
+  "top_performing": {
+    "subject_line": "Quick idea for {company}",
+    "reply_rate_pct": 6.2,
+    "best_send_day": "Tuesday",
+    "best_send_time": "10:00 AM EST"
+  },
+  "icp_filters": {
+    "industries": ["software", "information technology", "internet"],
+    "titles": ["CEO", "Founder", "VP Sales", "Head of Growth"],
+    "company_size": "11-200",
+    "locations": ["United States", "Canada"]
+  },
+  "weekly_actions": [
+    {"week": "2026-05-04", "action": "list_built", "count": 65},
+    {"week": "2026-05-11", "action": "campaign_launched", "count": 50},
+    {"week": "2026-05-18", "action": "follow_ups_sent", "count": 120},
+    {"week": "2026-05-25", "action": "lead_handoff", "count": 5}
+  ]
+}

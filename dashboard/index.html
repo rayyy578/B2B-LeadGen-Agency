@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeadGen Agency Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f1f5f9; color: #1a1a1a; padding: 24px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+        header h1 { font-size: 28px; font-weight: 700; color: #0f172a; }
+        header .subtitle { color: #64748b; font-size: 14px; }
+        .refresh-btn { background: #2563eb; color: white; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .refresh-btn:hover { background: #1d4ed8; }
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+        .stat-card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .stat-card .value { font-size: 32px; font-weight: 700; color: #2563eb; }
+        .stat-card .label { font-size: 13px; color: #64748b; margin-top: 4px; }
+        .stat-card .change { font-size: 12px; margin-top: 8px; padding: 2px 8px; border-radius: 4px; display: inline-block; }
+        .change.up { background: #dcfce7; color: #16a34a; }
+        .change.down { background: #fef2f2; color: #dc2626; }
+        .main-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+        .card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 24px; }
+        .card h2 { font-size: 18px; font-weight: 600; color: #0f172a; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+        th { color: #64748b; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+        .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+        .badge.hot { background: #fef2f2; color: #dc2626; }
+        .badge.warm { background: #fef3c7; color: #d97706; }
+        .badge.cold { background: #f1f5f9; color: #64748b; }
+        .badge.active { background: #dcfce7; color: #16a34a; }
+        .badge.paused { background: #fef3c7; color: #d97706; }
+        .pipeline-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 12px 0; }
+        .pipeline-bar .seg { transition: width 0.5s; }
+        .pipeline-bar .hot-seg { background: #dc2626; }
+        .pipeline-bar .warm-seg { background: #f59e0b; }
+        .pipeline-bar .cold-seg { background: #94a3b8; }
+        .pipeline-legend { display: flex; gap: 20px; font-size: 13px; color: #475569; }
+        .pipeline-legend span { display: flex; align-items: center; gap: 6px; }
+        .pipeline-legend .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+        .quick-actions a { display: block; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; text-decoration: none; color: #0f172a; font-size: 14px; text-align: center; transition: all 0.2s; }
+        .quick-actions a:hover { border-color: #2563eb; background: #eff6ff; }
+        .activity-list { list-style: none; }
+        .activity-list li { padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; display: flex; justify-content: space-between; }
+        .activity-list li:last-child { border-bottom: none; }
+        .activity-list .time { color: #94a3b8; font-size: 12px; }
+        .loading { text-align: center; padding: 40px; color: #64748b; }
+        .error-msg { background: #fef2f2; color: #dc2626; padding: 12px; border-radius: 8px; margin-bottom: 16px; display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>LeadGen Agency</h1>
+                <div class="subtitle">Campaign Dashboard</div>
+            </div>
+            <button class="refresh-btn" onclick="loadDashboard()">Refresh Data</button>
+        </header>
+
+        <div class="error-msg" id="errorMsg"></div>
+
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card"><div class="value" id="totalClients">-</div><div class="label">Active Clients</div></div>
+            <div class="stat-card"><div class="value" id="totalLeads">-</div><div class="label">Total Leads</div></div>
+            <div class="stat-card"><div class="value" id="totalReplies">-</div><div class="label">Replies</div></div>
+            <div class="stat-card"><div class="value" id="totalMeetings">-</div><div class="label">Meetings Booked</div></div>
+        </div>
+
+        <div class="main-grid">
+            <div>
+                <div class="card">
+                    <h2>Pipeline Overview</h2>
+                    <div id="pipelineContainer">
+                        <div class="pipeline-bar" id="pipelineBar"></div>
+                        <div class="pipeline-legend" id="pipelineLegend"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Clients</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Client</th>
+                                <th>Tier</th>
+                                <th>Leads</th>
+                                <th>Replies</th>
+                                <th>Meetings</th>
+                                <th>Reply Rate</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div>
+                <div class="card">
+                    <h2>Quick Actions</h2>
+                    <div class="quick-actions">
+                        <a href="#" onclick="alert('Run: python scripts/scrape_apollo.py --title CEO --limit 50')">Scrape Prospects</a>
+                        <a href="#" onclick="alert('Run: python scripts/score_leads.py --input data/enriched.csv')">Score Leads</a>
+                        <a href="#" onclick="alert('Run: python scripts/analyze_campaign.py --all --summary')">Analyze Campaigns</a>
+                        <a href="#" onclick="alert('Run: python scripts/generate_report.py --client \\"ClientName\\" --all')">Generate Reports</a>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Recent Activity</h2>
+                    <ul class="activity-list" id="activityList">
+                        <li class="loading">Load data to see activity</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function loadDashboard() {
+            document.getElementById('errorMsg').style.display = 'none';
+            try {
+                const resp = await fetch('../data/campaigns.json?' + Date.now());
+                if (!resp.ok) throw new Error('campaigns.json not found — run campaign_manager.py --init first');
+                const campaigns = await resp.json();
+                render(campaigns);
+            } catch (e) {
+                document.getElementById('errorMsg').style.display = 'block';
+                document.getElementById('errorMsg').textContent = 'Error: ' + e.message;
+                document.getElementById('statsGrid').querySelectorAll('.value').forEach(el => el.textContent = '0');
+            }
+        }
+
+        function render(campaigns) {
+            const entries = Object.entries(campaigns);
+            let totalLeads = 0, totalReplies = 0, totalMeetings = 0;
+            let hot = 0, warm = 0, cold = 0;
+            const activity = [];
+
+            document.getElementById('totalClients').textContent = entries.length;
+
+            const tbody = document.getElementById('clientsTable');
+            tbody.innerHTML = '';
+
+            entries.forEach(([name, c]) => {
+                const leads = c.leads_delivered_this_month || 0;
+                const replies = c.replies_received || 0;
+                const meetings = c.meetings_booked || 0;
+                const replyRate = leads > 0 ? ((replies / leads) * 100).toFixed(1) : '0.0';
+
+                totalLeads += leads;
+                totalReplies += replies;
+                totalMeetings += meetings;
+
+                if (leads > 0) {
+                    warm += Math.round(leads * 0.4);
+                    hot += Math.round(leads * 0.15);
+                    cold += leads - warm - hot;
+                }
+
+                activity.push({ name, leads, replies, meetings, ts: c.last_updated || c.created });
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${name}</strong></td>
+                    <td>${c.tier || 'growth'}</td>
+                    <td>${leads}</td>
+                    <td>${replies}</td>
+                    <td>${meetings}</td>
+                    <td>${replyRate}%</td>
+                    <td><span class="badge ${c.status === 'active' ? 'active' : 'paused'}">${c.status || 'active'}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('totalLeads').textContent = totalLeads;
+            document.getElementById('totalReplies').textContent = totalReplies;
+            document.getElementById('totalMeetings').textContent = totalMeetings;
+
+            const total = hot + warm + cold;
+            if (total > 0) {
+                document.getElementById('pipelineBar').innerHTML = `
+                    <div class="seg hot-seg" style="width:${(hot/total*100).toFixed(1)}%"></div>
+                    <div class="seg warm-seg" style="width:${(warm/total*100).toFixed(1)}%"></div>
+                    <div class="seg cold-seg" style="width:${(cold/total*100).toFixed(1)}%"></div>
+                `;
+                document.getElementById('pipelineLegend').innerHTML = `
+                    <span><span class="dot" style="background:#dc2626"></span> Hot (${hot})</span>
+                    <span><span class="dot" style="background:#f59e0b"></span> Warm (${warm})</span>
+                    <span><span class="dot" style="background:#94a3b8"></span> Cold (${cold})</span>
+                `;
+            } else {
+                document.getElementById('pipelineBar').innerHTML = '';
+                document.getElementById('pipelineLegend').textContent = 'No leads yet';
+            }
+
+            activity.sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0));
+            const list = document.getElementById('activityList');
+            list.innerHTML = activity.slice(0, 10).map(a => {
+                const date = a.ts ? new Date(a.ts).toLocaleDateString() : 'unknown';
+                return `<li><span>${a.name}: ${a.leads} leads, ${a.replies} replies</span><span class="time">${date}</span></li>`;
+            }).join('');
+            if (!activity.length) {
+                list.innerHTML = '<li class="loading">No activity yet</li>';
+            }
+        }
+
+        loadDashboard();
+        setInterval(loadDashboard, 30000);
+    </script>
+</body>
+</html>
